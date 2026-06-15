@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RemoteDesk</title>
+  <style>
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #161b27;
+      --border:   #252d40;
+      --accent:   #4f8ef7;
+      --accent2:  #7c3aed;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --green:    #22c55e;
+      --red:      #ef4444;
+      --radius:   10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .logo-icon { font-size: 1.4rem; }
+    .conn-status {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      transition: background 0.3s;
+    }
+    .dot.online { background: var(--green); }
+
+    /* ── LOBBY ── */
+    #lobby {
+      max-width: 800px;
+      margin: 3rem auto;
+      padding: 0 1rem;
+    }
+    .lobby-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .lobby-sub {
+      color: var(--muted);
+      margin-bottom: 2rem;
+      font-size: 0.9rem;
+    }
+    .server-bar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+    .server-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.6rem 0.9rem;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .server-bar input:focus { border-color: var(--accent); }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.6rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn:active { transform: scale(0.97); }
+    .btn.secondary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    /* HOST LIST */
+    .section-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+    #host-list {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .host-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.2s;
+    }
+    .host-card:hover { border-color: var(--accent); }
+    .host-info { display: flex; align-items: center; gap: 0.9rem; }
+    .host-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .host-name { font-weight: 600; font-size: 0.95rem; }
+    .host-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: rgba(79,142,247,0.12);
+      color: var(--accent);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 0.72rem;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .big { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+    /* ── PASSWORD MODAL ── */
+    #pwd-modal {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    #pwd-modal.show { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.8rem;
+      width: 340px;
+      max-width: 90vw;
+    }
+    .modal-box h2 { margin-bottom: 0.4rem; font-size: 1.1rem; }
+    .modal-box p { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.2rem; }
+    .modal-box input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.65rem 0.9rem;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      margin-bottom: 1rem;
+    }
+    .modal-box input:focus { border-color: var(--accent); }
+    .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+
+    /* ── SESSION ── */
+    #session {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+    }
+    #session.active { display: flex; }
+
+    .session-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+    .session-info { display: flex; align-items: center; gap: 0.7rem; }
+    .session-name { font-weight: 600; font-size: 0.95rem; }
+    .fps-counter { color: var(--muted); font-size: 0.8rem; font-family: monospace; }
+    .session-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+    .ctrl-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .ctrl-btn:hover { background: var(--border); }
+    .ctrl-btn.active { background: var(--accent); border-color: var(--accent); }
+
+    /* CANVAS AREA */
+    #canvas-wrap {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      background: #000;
+      cursor: none;
+    }
+    #canvas-wrap.fit-mode { cursor: none; }
+    #canvas-wrap.native-mode { overflow: auto; cursor: none; }
+
+    #remote-canvas {
+      display: block;
+      image-rendering: auto;
+    }
+    #canvas-wrap.fit-mode #remote-canvas {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Custom cursor */
+    #cursor {
+      position: absolute;
+      width: 18px; height: 18px;
+      pointer-events: none;
+      z-index: 10;
+      transform: translate(-2px, -2px);
+    }
+    #cursor svg { width: 100%; height: 100%; }
+
+    /* Toolbar overlays */
+    .quality-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .quality-row input[type=range] { width: 80px; accent-color: var(--accent); }
+
+    /* Toasts */
+    #toast-container {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      z-index: 500;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.6rem 1rem;
+      font-size: 0.85rem;
+      animation: slideIn 0.2s ease;
+      max-width: 280px;
+    }
+    .toast.error { border-color: var(--red); color: var(--red); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="main-header">
+  <div class="logo">
+    <span class="logo-icon">🖥️</span>
+    RemoteDesk
+  </div>
+  <div class="conn-status">
+    <div class="dot" id="ws-dot"></div>
+    <span id="ws-label">Frånkopplad</span>
+  </div>
+</header>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="lobby-title">Fjärrskrivbord</div>
+  <div class="lobby-sub">Anslut till en dator som kör RemoteDesk-klienten.</div>
+
+  <div class="server-bar">
+    <input type="text" id="server-url" placeholder="wss://ditt-projekt.onrender.com" />
+    <button class="btn" onclick="connectToServer()">Anslut</button>
+  </div>
+
+  <div class="section-label">Tillgängliga datorer</div>
+  <div id="host-list">
+    <div class="empty-state">
+      <div class="big">🔌</div>
+      Ange server-URL ovan och tryck Anslut
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div id="pwd-modal">
+  <div class="modal-box">
+    <h2>🔒 Lösenord krävs</h2>
+    <p id="pwd-modal-desc">Den här datorn är lösenordsskyddad.</p>
+    <input type="password" id="pwd-input" placeholder="Ange lösenord..." />
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closePwdModal()">Avbryt</button>
+      <button class="btn" onclick="confirmPassword()">Anslut</button>
+    </div>
+  </div>
+</div>
+
+<!-- SESSION VIEW -->
+<div id="session">
+  <div class="session-bar">
+    <div class="session-info">
+      <span style="font-size:1.3rem">🖥️</span>
+      <div>
+        <div class="session-name" id="session-title">Dator</div>
+        <div class="fps-counter" id="fps-counter">-- fps  |  -- ms</div>
+      </div>
+    </div>
+    <div class="session-actions">
+      <div class="quality-row">
+        <span>Kvalitet</span>
+        <input type="range" id="quality-slider" min="10" max="95" value="60"
+               oninput="document.getElementById('ql').textContent=this.value+'%'">
+        <span id="ql">60%</span>
+      </div>
+      <button class="ctrl-btn" id="fit-btn" onclick="toggleFit()" title="Anpassa/nativ storlek">⛶ Anpassa</button>
+      <button class="ctrl-btn" onclick="sendCtrlAltDel()" title="Skicka Ctrl+Alt+Del">⌨️ Ctrl+Alt+Del</button>
+      <button class="btn secondary" onclick="disconnectFromHost()" style="font-size:0.8rem;padding:0.35rem 0.8rem">Koppla bort</button>
+    </div>
+  </div>
+
+  <div id="canvas-wrap" class="fit-mode">
+    <canvas id="remote-canvas"></canvas>
+    <div id="cursor">
+      <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2 2L8 16L10.5 10.5L16 8L2 2Z" fill="white" stroke="black" stroke-width="1"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let ws           = null;
+let connectedHostId = null;
+let pendingHostId   = null;
+let fitMode         = true;
+
+// FPS counting
+let frameCount = 0, lastFpsTime = Date.now(), currentFps = 0;
+let lastFrameTime = 0;
+
+// ─── WEBSOCKET ───────────────────────────────────────────────────────────────
+function connectToServer() {
+  const rawUrl = document.getElementById("server-url").value.trim();
+  if (!rawUrl) return toast("Ange en server-URL.", true);
+
+  let wsUrl = rawUrl;
+  if (wsUrl.startsWith("http://"))  wsUrl = "ws://"  + wsUrl.slice(7);
+  if (wsUrl.startsWith("https://")) wsUrl = "wss://" + wsUrl.slice(8);
+  if (!wsUrl.startsWith("ws"))      wsUrl = "wss://" + wsUrl;
+
+  if (ws) { ws.close(); ws = null; }
+
+  setStatus(false, "Ansluter...");
+  toast("Ansluter till servern...");
+
+  ws = new WebSocket(wsUrl);
+
+  ws.onopen = () => {
+    setStatus(true, "Ansluten");
+    toast("Ansluten till servern!");
+    ws.send(JSON.stringify({ type: "list" }));
+  };
+
+  ws.onclose = () => {
+    setStatus(false, "Frånkopplad");
+    if (connectedHostId) { showLobby(); toast("Anslutning avbruten.", true); }
+    ws = null;
+  };
+
+  ws.onerror = () => {
+    toast("Kunde inte ansluta till servern.", true);
+    setStatus(false, "Fel");
+  };
+
+  ws.onmessage = handleMessage;
+}
+
+function handleMessage(event) {
+  let data;
+  try { data = JSON.parse(event.data); }
+  catch { return; }
+
+  switch (data.type) {
+    case "host_list":     renderHostList(data.hosts); break;
+    case "connected":     onConnected(data); break;
+    case "error":         toast(data.message, true); break;
+    case "host_disconnected": toast("Värddatorn kopplade bort.", true); showLobby(); break;
+    case "frame":         renderFrame(data); break;
+  }
+}
+
+function setStatus(online, label) {
+  document.getElementById("ws-dot").className = "dot" + (online ? " online" : "");
+  document.getElementById("ws-label").textContent = label;
+}
+
+// ─── HOST LIST ───────────────────────────────────────────────────────────────
+function renderHostList(hosts) {
+  const el = document.getElementById("host-list");
+  if (!hosts || hosts.length === 0) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="big">🖥️</div>
+      Inga datorer tillgängliga ännu.<br>
+      <span style="font-size:0.82rem;margin-top:0.5rem;display:block">Kör client.py på datorn du vill fjärrstyra.</span>
+    </div>`;
+    return;
+  }
+  el.innerHTML = hosts.map(h => `
+    <div class="host-card">
+      <div class="host-info">
+        <div class="host-icon">💻</div>
+        <div>
+          <div class="host-name">${esc(h.name)}</div>
+          <div class="host-meta">
+            ${h.viewers} viewer${h.viewers !== 1 ? "s" : ""}
+            ${h.hasPassword ? '<span class="badge">🔒 Lösenord</span>' : '<span class="badge">🔓 Öppen</span>'}
+          </div>
+        </div>
+      </div>
+      <button class="btn" onclick="initiateConnect('${esc(h.id)}','${esc(h.name)}',${h.hasPassword})">
+        Anslut →
+      </button>
+    </div>
+  `).join("");
+}
+
+// ─── CONNECT FLOW ────────────────────────────────────────────────────────────
+function initiateConnect(hostId, hostName, hasPassword) {
+  pendingHostId = hostId;
+  if (hasPassword) {
+    document.getElementById("pwd-modal-desc").textContent =
+      `"${hostName}" kräver ett lösenord.`;
+    document.getElementById("pwd-input").value = "";
+    document.getElementById("pwd-modal").classList.add("show");
+    setTimeout(() => document.getElementById("pwd-input").focus(), 50);
+  } else {
+    doConnect(hostId, "");
+  }
+}
+
+function closePwdModal() {
+  document.getElementById("pwd-modal").classList.remove("show");
+  pendingHostId = null;
+}
+
+function confirmPassword() {
+  const pwd = document.getElementById("pwd-input").value;
+  closePwdModal();
+  if (pendingHostId) doConnect(pendingHostId, pwd);
+}
+
+document.getElementById("pwd-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") confirmPassword();
+});
+
+function doConnect(hostId, password) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    return toast("Inte ansluten till server.", true);
+  }
+  ws.send(JSON.stringify({ type: "connect", hostId, password }));
+  pendingHostId = hostId;
+}
+
+function onConnected(data) {
+  connectedHostId = data.hostId;
+  document.getElementById("session-title").textContent = data.hostName;
+  showSession();
+  toast("✅ Ansluten till " + data.hostName);
+}
+
+// ─── SESSION ─────────────────────────────────────────────────────────────────
+function showSession() {
+  document.getElementById("lobby").style.display = "none";
+  document.getElementById("main-header").style.display = "none";
+  document.getElementById("session").classList.add("active");
+  attachInputListeners();
+}
+
+function showLobby() {
+  document.getElementById("lobby").style.display = "";
+  document.getElementById("main-header").style.display = "";
+  document.getElementById("session").classList.remove("active");
+  connectedHostId = null;
+  removeInputListeners();
+  // Refresh list
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "list" }));
+  }
+}
+
+function disconnectFromHost() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "disconnect_host" }));
+  }
+  showLobby();
+}
+
+// ─── CANVAS / FRAME RENDERING ─────────────────────────────────────────────
+const canvas = document.getElementById("remote-canvas");
+const ctx    = canvas.getContext("2d");
+
+function renderFrame(data) {
+  const img = new Image();
+  img.onload = () => {
+    if (canvas.width !== data.width || canvas.height !== data.height) {
+      canvas.width  = data.width;
+      canvas.height = data.height;
+      applyFitMode();
+    }
+    ctx.drawImage(img, 0, 0);
+
+    // FPS
+    frameCount++;
+    const now = Date.now();
+    const latency = now - lastFrameTime;
+    lastFrameTime = now;
+    if (now - lastFpsTime >= 1000) {
+      currentFps = frameCount;
+      frameCount = 0;
+      lastFpsTime = now;
+    }
+    document.getElementById("fps-counter").textContent =
+      `${currentFps} fps  |  ${latency} ms`;
+  };
+  img.src = "data:image/jpeg;base64," + data.data;
+}
+
+// ─── FIT MODE ────────────────────────────────────────────────────────────────
+function applyFitMode() {
+  const wrap = document.getElementById("canvas-wrap");
+  if (fitMode) {
+    wrap.classList.add("fit-mode");
+    wrap.classList.remove("native-mode");
+    const ar = canvas.width / canvas.height;
+    const aw = wrap.clientWidth;
+    const ah = wrap.clientHeight;
+    if (aw / ah > ar) {
+      canvas.style.height = ah + "px";
+      canvas.style.width  = (ah * ar) + "px";
+    } else {
+      canvas.style.width  = aw + "px";
+      canvas.style.height = (aw / ar) + "px";
+    }
+  } else {
+    wrap.classList.remove("fit-mode");
+    wrap.classList.add("native-mode");
+    canvas.style.width  = canvas.width  + "px";
+    canvas.style.height = canvas.height + "px";
+  }
+}
+
+function toggleFit() {
+  fitMode = !fitMode;
+  applyFitMode();
+  document.getElementById("fit-btn").textContent =
+    fitMode ? "⛶ Anpassa" : "⛶ Nativ";
+}
+
+window.addEventListener("resize", () => { if (fitMode) applyFitMode(); });
+
+// ─── INPUT ───────────────────────────────────────────────────────────────────
+const cursorEl = document.getElementById("cursor");
+const wrap     = document.getElementById("canvas-wrap");
+
+function canvasCoords(e) {
+  const rect  = canvas.getBoundingClientRect();
+  const scaleX = canvas.width  / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: Math.round((e.clientX - rect.left) * scaleX),
+    y: Math.round((e.clientY - rect.top)  * scaleY)
+  };
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN && connectedHostId) {
+    ws.send(JSON.stringify(obj));
+  }
+}
+
+const MOUSE_BTN = ["left", "middle", "right"];
+
+function onMouseMove(e) {
+  // Move custom cursor
+  const rect = wrap.getBoundingClientRect();
+  cursorEl.style.left = (e.clientX - rect.left) + "px";
+  cursorEl.style.top  = (e.clientY - rect.top)  + "px";
+
+  const c = canvasCoords(e);
+  send({ type: "mousemove", ...c });
+}
+
+function onMouseDown(e) {
+  e.preventDefault();
+  const c = canvasCoords(e);
+  send({ type: "mousedown", ...c, button: MOUSE_BTN[e.button] || "left" });
+}
+
+function onMouseUp(e) {
+  e.preventDefault();
+  const c = canvasCoords(e);
+  send({ type: "mouseup", ...c, button: MOUSE_BTN[e.button] || "left" });
+}
+
+function onDblClick(e) {
+  const c = canvasCoords(e);
+  send({ type: "dblclick", ...c });
+}
+
+function onScroll(e) {
+  e.preventDefault();
+  const c = canvasCoords(e);
+  send({ type: "scroll", ...c, deltaX: e.deltaX, deltaY: e.deltaY });
+}
+
+function onKeyDown(e) {
+  // Don't capture browser shortcuts like F5, Ctrl+W etc.
+  const ignored = ["F5","F11","F12"];
+  if (ignored.includes(e.key)) return;
+  if (e.ctrlKey && ["w","t","n","r"].includes(e.key.toLowerCase())) return;
+
+  e.preventDefault();
+  send({ type: "keydown", key: e.key, code: e.code });
+}
+
+function onKeyUp(e) {
+  e.preventDefault();
+  send({ type: "keyup", key: e.key, code: e.code });
+}
+
+function onContextMenu(e) { e.preventDefault(); }
+
+function attachInputListeners() {
+  canvas.addEventListener("mousemove",  onMouseMove);
+  canvas.addEventListener("mousedown",  onMouseDown);
+  canvas.addEventListener("mouseup",    onMouseUp);
+  canvas.addEventListener("dblclick",   onDblClick);
+  canvas.addEventListener("wheel",      onScroll, { passive: false });
+  canvas.addEventListener("contextmenu",onContextMenu);
+  document.addEventListener("keydown",  onKeyDown);
+  document.addEventListener("keyup",    onKeyUp);
+}
+
+function removeInputListeners() {
+  canvas.removeEventListener("mousemove",  onMouseMove);
+  canvas.removeEventListener("mousedown",  onMouseDown);
+  canvas.removeEventListener("mouseup",    onMouseUp);
+  canvas.removeEventListener("dblclick",   onDblClick);
+  canvas.removeEventListener("wheel",      onScroll);
+  canvas.removeEventListener("contextmenu",onContextMenu);
+  document.removeEventListener("keydown",  onKeyDown);
+  document.removeEventListener("keyup",    onKeyUp);
+}
+
+function sendCtrlAltDel() {
+  send({ type: "keydown", key: "Control" });
+  send({ type: "keydown", key: "Alt" });
+  send({ type: "keydown", key: "Delete" });
+  setTimeout(() => {
+    send({ type: "keyup", key: "Delete" });
+    send({ type: "keyup", key: "Alt" });
+    send({ type: "keyup", key: "Control" });
+  }, 100);
+}
+
+// ─── UTILITIES ───────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function toast(msg, isError = false) {
+  const el = document.createElement("div");
+  el.className = "toast" + (isError ? " error" : "");
+  el.textContent = msg;
+  document.getElementById("toast-container").appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// Highlight server URL field on load
+document.getElementById("server-url").focus();
+</script>
+</body>
+</html>
